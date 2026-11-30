@@ -6,7 +6,7 @@ affiliation: ["Company or University A", "University B"]   # 모르면 ["?"]
 venue: "arXiv preprint"           # 예: "IEEE TWC (accepted)", "IEEE GLOBECOM 2026", "Submitted to IEEE WCL"
 date: 2026-11-03                  # arXiv v1 제출일
 link: https://arxiv.org/abs/2611.01234
-tags: [compression, AI, NR]       # compression|prediction (둘 다 가능), AI|non-AI, NR|6G
+tags: [compression, AI, NR]       # compression|prediction|acquisition (여러 개 가능), AI|non-AI, NR|6G
 read_level: full                  # full | abstract-only
 ran1_meeting: "RAN1#127"          # config/ran1_agenda/ 스냅샷의 회의 이름
 ran1_agenda: ["9.1.1"]            # 대응 안건 항목 ID. standard=7이면 []

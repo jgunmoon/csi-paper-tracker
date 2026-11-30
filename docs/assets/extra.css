@@ -89,3 +89,9 @@ a.csi-tag:hover { background: var(--md-accent-fg-color--transparent); }
 .md-typeset .csi-card table:not([class]) { display: table; width: 100%; }
 /* Home subtitle: English scope keywords above the Korean line */
 .csi-subtitle-en { font-weight: 600; letter-spacing: .02em; color: var(--md-default-fg-color); }
+
+/* "원문 확인 필요" marker (paper page notice + compare-table badge) */
+.csi-check { font-size: .75rem; padding: .5em .8em; margin: -.6em 0 1.2em; border-radius: .2em;
+  background: var(--csi-mid-bg, rgba(255, 170, 0, .1)); }
+.csi-check-badge { display: inline-block; font-size: .65rem; font-weight: 600; color: var(--csi-mid);
+  border: 1px solid currentColor; border-radius: .2em; padding: 0 .35em; white-space: nowrap; }

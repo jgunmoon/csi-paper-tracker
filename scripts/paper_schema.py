@@ -50,12 +50,15 @@ RUBRIC_LABELS = {
 }
 
 # Each paper needs at least one tag from every group.
+# topic: compression = CSI 압축·피드백, prediction = 시간축 CSI 예측,
+#        acquisition = CSI 획득 (채널 추정·sounding·SRS/CSI-RS 설계·채널 지도 등)
 TAG_GROUPS = {
-    "topic": {"compression", "prediction"},
+    "topic": {"compression", "prediction", "acquisition"},
     "method": {"AI", "non-AI"},
     "system": {"NR", "6G"},
 }
 ALL_TAGS = set().union(*TAG_GROUPS.values())
+TAG_ORDER = ["compression", "prediction", "acquisition", "AI", "non-AI", "NR", "6G"]  # display order
 
 REQUIRED = [
     "arxiv_id", "title", "authors", "affiliation", "venue", "date", "link", "tags",
@@ -215,6 +218,28 @@ def score_reasons(body: str) -> dict[str, str]:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) >= 2 and re.fullmatch(r"\d+(\.\d+)?/\d+", cells[1]):
             out[cells[0]] = cells[1]
+    return out
+
+
+# Values not confirmed in the paper's text are written with these phrases (see csi-paper-review SKILL.md).
+_UNCONFIRMED = re.compile(r"미확인|확인 못 함|확인하지 못했|원문 확인 필요")
+CHECK_RESULTS, CHECK_CHANNEL, CHECK_AFFILIATION = "결과 수치", "채널 모델", "소속"
+
+
+def needs_check(meta: dict, body: str) -> list[str]:
+    """What a reader should still confirm in the original paper before quoting it.
+    Results: an unconfirmed marker in headline_result or in the Simulation setup / Results /
+    Limitations sections. Channel model: '?' or a marker in channel_model. Affiliation: a '?' entry."""
+    out = []
+    text = " ".join([str(meta.get("headline_result", ""))] + [
+        line for h in ("Simulation setup", "Results (baseline 대비)", "Limitations") for line in section_lines(body, h)])
+    if _UNCONFIRMED.search(text):
+        out.append(CHECK_RESULTS)
+    channel = str(meta.get("channel_model", ""))
+    if channel.strip().startswith("?") or _UNCONFIRMED.search(channel):
+        out.append(CHECK_CHANNEL)
+    if any(a.strip() == "?" for a in as_list(meta.get("affiliation"))):
+        out.append(CHECK_AFFILIATION)
     return out
 
 

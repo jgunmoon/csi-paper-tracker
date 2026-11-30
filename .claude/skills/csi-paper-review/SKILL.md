@@ -148,7 +148,8 @@ python scripts/fetch_fulltext.py <id> --out-dir $WORK/fulltext   # HTML → PDF 
   (해당 없음이면 `**RAN1#127 안건 대응: 직접 해당 없음.** <이유>`). 굵은 머리말 뒤 문장이 논문 페이지 맨 위 결론 박스에 그대로 나오고,
   **첫 문장**은 홈 "최근 추가 논문"과 비교 표의 제목 아래에 나온다. 그래서 첫 문장만 읽어도 "어느 논점에 어떻게 쓰이는지"가 통하게 쓴다.
   `validate_papers.py` 는 첫 bullet이 없으면 실패한다.
-- `tags`: 주제(`compression`/`prediction`, 둘 다 가능) · 방법(`AI`/`non-AI`) · 시스템(`NR`/`6G`) 각 그룹에서 하나 이상.
+- `tags`: 주제(`compression` 압축·피드백 / `prediction` 시간축 예측 / `acquisition` CSI 획득: 채널 추정·sounding·SRS·CSI-RS 설계·채널 지도 등, 여러 개 가능) · 방법(`AI`/`non-AI`) · 시스템(`NR`/`6G`) 각 그룹에서 하나 이상. 채널 추정 논문을 `prediction`으로 붙이지 않는다.
+- **확인하지 못한 값은 지어내지 말고 정해진 표현으로 적는다**: 그래프로만 나온 수치는 "(그림 수치 미확인)", 본문에서 찾지 못한 값은 "본문에서 확인 못 함" 또는 "원문 확인 필요", 모르는 채널 모델은 `channel_model`을 "? (…)"로 시작, 모르는 소속은 `affiliation`에 "?". 사이트가 이 표현을 찾아 "원문 확인 필요" 표시를 자동으로 붙인다 (`scripts/paper_schema.py`의 `needs_check`).
   NR = 3GPP NR 파라미터·코드북·Rel-18/19 기준으로 평가, 6G = 6G/beyond-5G를 표방하거나 NR 밖 설정(초대형 안테나, NTN 위주 등).
 - "우리 업무 관점 코멘트"는 현재 안건에서의 쓸모(예: Case 0 평가 가정, 업체 간 학습 협업 방식, 6GR CSI 체계 논점), 재현 난이도, 우리 평가 체계와의 차이를 2–4줄.
 

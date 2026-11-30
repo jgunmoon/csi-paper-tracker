@@ -19,7 +19,7 @@ from paper_schema import (  # noqa: E402
     ARXIV_ID, PAPERS_DIR, READ_LEVELS, REQUIRED, RUBRIC, SECTIONS, TAG_GROUPS, ALL_TAGS,
     EXCLUDED_FILE, STANDARD_LEVELS, TDOC_REQUIRED, TDOC_SECTIONS, TDOC_STATUS,
     RUBRIC_LABELS, TAKEAWAY_SECTION, score_reasons, takeaway,
-    as_list, load_agendas, load_excluded, paper_files, split_front_matter, tdoc_files,
+    as_list, load_agendas, load_excluded, needs_check, paper_files, split_front_matter, tdoc_files,
 )
 
 MAY_BE_EMPTY = {"ran1_agenda"}  # empty list = no direct current RAN1 agenda item
@@ -213,6 +213,10 @@ def main() -> int:
                 print(f"     - {e}")
         else:
             print(f"ok   {f}")
+            meta, body = split_front_matter(f.read_text(encoding="utf-8"))
+            unconfirmed = needs_check(meta, body)
+            if unconfirmed:  # not an error: values the review could not confirm in the paper's text
+                print(f"     info: 원문 확인 필요 ({' · '.join(unconfirmed)})")
     print(f"{len(files) - bad}/{len(files)} paper files valid")
 
     tbad = 0

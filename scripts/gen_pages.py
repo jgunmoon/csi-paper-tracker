@@ -23,8 +23,8 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tdoc_companies import collect, company_anchor, link_section, normalise  # noqa: E402
 from paper_schema import (  # noqa: E402
-    ROOT, RUBRIC, RUBRIC_LABELS, TAG_GROUPS, agenda_short, as_list, first_sentence, load_agendas, load_papers,
-    load_tdocs, plain, takeaway, tdoc_page_path,
+    ROOT, RUBRIC, RUBRIC_LABELS, TAG_GROUPS, TAG_ORDER, agenda_short, as_list, first_sentence, load_agendas,
+    load_papers, load_tdocs, needs_check, plain, takeaway, tdoc_page_path,
 )
 
 KST = dt.timezone(dt.timedelta(hours=9), "KST")
@@ -36,6 +36,7 @@ HOME_MARKER = "<!-- home:latest -->"
 GROUP_LABELS = {"topic": "주제", "method": "방법", "system": "시스템"}
 AGENDAS = load_agendas()
 NO_AGENDA = "agenda-none"
+CHECK_OK, CHECK_NEEDED = "check-ok", "check-needed"  # compare-table tokens for the "원문 확인" filter
 NO_POSITION = '<span class="csi-sub">입장 미표기 (요약에 Tdoc만)</span>'
 TDOCS = {(str(m.get("meeting")), str(m.get("agenda"))): (p, m, b) for p, m, b in load_tdocs()}
 
@@ -155,6 +156,11 @@ def paper_page(meta: dict, body: str) -> str:
         "</div>",
         "",
     ]
+    check = needs_check(meta, body)
+    if check:
+        lines += ['<p class="csi-check"><span class="csi-check-badge">원문 확인 필요</span> '
+                  f'<b>{esc(" · ".join(check))}</b> — 본문에서 확인하지 못해 "미확인", "?" 로 표시한 값이 있습니다. '
+                  '인용하기 전에 원문(그림·표)을 확인하세요. <a href="../../guide/#check">표시 기준</a></p>', ""]
     def tag_link(tag: str) -> str:
         group = next((g for g, tags in TAG_GROUPS.items() if tag in tags), None)
         href = f"../../compare/?{group}={tag}" if group else "../../compare/"
@@ -195,13 +201,14 @@ def compare_page(papers: list[dict]) -> str:
         "",
         "버튼으로 거르고 정렬 메뉴나 열 제목으로 정렬합니다. 같은 그룹 안의 버튼은 OR, 그룹끼리는 AND로 적용됩니다. "
         "고른 조건은 주소에 저장되므로 **링크 복사**로 팀원에게 같은 화면을 보낼 수 있습니다. "
-        "기간은 arXiv v1 제출일 기준이고, 수치 앞의 `≈`는 논문 그래프에서 읽은 값입니다.",
+        "기간은 arXiv v1 제출일 기준이고, 수치 앞의 `≈`는 논문 그래프에서 읽은 값입니다. "
+        "**확인 필요** 표시가 붙은 논문은 본문에서 확인하지 못한 값이 있으니 인용 전에 원문을 보세요.",
         "",
         '<div class="csi-filters">',
     ]
     for group, tags in TAG_GROUPS.items():
         out.append(f'<div class="csi-filter-group" data-group="{group}"><span class="csi-filter-label">{GROUP_LABELS[group]}</span>')
-        for t in sorted(tags, key=lambda x: (x.startswith("non"), x)):
+        for t in sorted(tags, key=TAG_ORDER.index):
             out.append(f'<button type="button" class="csi-filter" data-tag="{esc(t)}" data-key="{esc(t)}" aria-pressed="false">{esc(t)}</button>')
         out.append("</div>")
     # One button per agenda item that at least one paper maps to, plus "no direct item".
@@ -215,6 +222,11 @@ def compare_page(papers: list[dict]) -> str:
                    f'title="{esc(it["meeting"] + " " + it["id"] + " " + it.get("title", ""))}">{esc(trim(agenda_label(it), 26))}</button>')
     out.append(f'<button type="button" class="csi-filter" data-tag="{NO_AGENDA}" data-key="none" aria-pressed="false">직접 해당 없음</button>')
     out.append("</div>")
+    out.append('<div class="csi-filter-group" data-group="check"><span class="csi-filter-label">원문 확인</span>'
+               f'<button type="button" class="csi-filter" data-tag="{CHECK_OK}" data-key="ok" aria-pressed="false" '
+               'title="본문에서 수치·채널 모델·소속을 모두 확인한 논문">확인 완료</button>'
+               f'<button type="button" class="csi-filter" data-tag="{CHECK_NEEDED}" data-key="needed" aria-pressed="false" '
+               'title="미확인 값이 있어 인용 전 원문 확인이 필요한 논문">확인 필요</button></div>')
     # Single-choice groups: v1 period and minimum total score ("all" = no limit).
     for param, label, options in (("period", "기간", [("4w", "최근 4주"), ("3m", "최근 3개월"), ("all", "전체")]),
                                   ("min", "점수", [("all", "전체"), ("50", "50+"), ("60", "60+"), ("70", "70+")])):
@@ -244,7 +256,8 @@ def compare_page(papers: list[dict]) -> str:
     for m in papers:
         tags = as_list(m.get("tags"))
         items = agenda_items(m)
-        tokens = tags + ([agenda_token(it) for it in items] or [NO_AGENDA])
+        check = m.get("_check") or []
+        tokens = tags + ([agenda_token(it) for it in items] or [NO_AGENDA]) + [CHECK_NEEDED if check else CHECK_OK]
         level = (m.get("score_breakdown") or {}).get("standard", "?")
         cells = []
         for it in items:
@@ -261,6 +274,9 @@ def compare_page(papers: list[dict]) -> str:
         abstract_flag = ' <span class="csi-flag" title="abstract only">abs</span>' if m.get("read_level") == "abstract-only" else ""
         title_cell = (f'<a href="../papers/{esc(m["arxiv_id"])}/">{esc(m["title"])}</a>'
                       f'<div class="csi-sub">{esc(m["arxiv_id"])} · {esc(m.get("venue", ""))}</div>')
+        if check:
+            title_cell += (f'<div><span class="csi-check-badge" title="미확인: {esc(" · ".join(check))}">'
+                           f'확인 필요: {esc(" · ".join(check))}</span></div>')
         if point:
             title_cell += f'<div class="csi-takeaway">{esc(point)}</div>'
         scores = json.dumps({k: (m.get("score_breakdown") or {}).get(k, 0) for k in RUBRIC}, separators=(",", ":"))
@@ -622,6 +638,7 @@ def main() -> None:
     for path, meta, body in entries:
         meta.setdefault("arxiv_id", path.stem)
         meta["_takeaway"] = takeaway(body)  # build-time only; never written back
+        meta["_check"] = needs_check(meta, body)
         metas.append(meta)
         virtual = f"papers/{meta['arxiv_id']}.md"
         with mkdocs_gen_files.open(virtual, "w") as f:

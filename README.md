@@ -244,7 +244,7 @@ jobs:
   다시 검토하고 싶으면 항목을 지우면 됩니다. `validate_papers.py` 는 제외 목록과 `papers/` 가 겹치면 실패합니다.
 - **rubric**: `.claude/skills/csi-paper-review/SKILL.md` 의 `rubric:start`–`rubric:end` 구간. 배점을 바꾸면 `scripts/paper_schema.py` 의 `RUBRIC` 도 같이 고칩니다.
   사이트의 '점수 기준' 페이지는 SKILL.md에서 자동으로 가져옵니다.
-- **태그 종류**: `scripts/paper_schema.py` 의 `TAG_GROUPS` (현재 compression/prediction, AI/non-AI, NR/6G)
+- **태그 종류**: `scripts/paper_schema.py` 의 `TAG_GROUPS` (현재 compression/prediction/acquisition, AI/non-AI, NR/6G)
 
 ## 논문 파일 형식
 

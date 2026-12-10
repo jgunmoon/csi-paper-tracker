@@ -1,0 +1,72 @@
+name: Auto-merge weekly paper PRs
+
+# Merges the weekly routine's paper PR once the "Site" check (validate + strict build)
+# has passed on it, then publishes main.
+#
+# Only PRs that meet all of these are merged:
+#   - opened from a branch in this repository named claude/* or papers/*
+#   - every changed file is papers/<id>.md or under config/ran1_agenda/
+#   - the PR head is still the commit the check ran on
+# Anything else (scripts, workflows, docs, tdocs) still waits for a manual merge.
+#
+# A merge made with GITHUB_TOKEN does not trigger the push workflow on main,
+# so this job starts the Site workflow on main itself.
+
+on:
+  workflow_run:
+    workflows: [Site]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check and merge
+        run: |
+          set -euo pipefail
+          case "$HEAD_BRANCH" in
+            claude/*|papers/*) ;;
+            *) echo "Branch $HEAD_BRANCH is not a routine branch; skipping."; exit 0 ;;
+          esac
+
+          pr=$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.head.sha == \"$HEAD_SHA\" and .base.ref == \"main\") | .number" | head -n1)
+          if [ -z "$pr" ]; then
+            echo "No open PR to main with head $HEAD_SHA (newer push or already closed); skipping."
+            exit 0
+          fi
+
+          bad=$(gh api "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[].filename' \
+            | grep -v -E '^papers/[0-9]{4}\.[0-9]{4,5}\.md$' \
+            | grep -v -E '^config/ran1_agenda/[^/]+$' || true)
+          if [ -n "$bad" ]; then
+            echo "PR #$pr changes files outside papers/ and config/ran1_agenda/; leaving it for a manual merge:"
+            echo "$bad"
+            exit 0
+          fi
+
+          gh api -X PUT "repos/$REPO/pulls/$pr/merge" \
+            -f merge_method=merge -f sha="$HEAD_SHA" --jq '.message'
+          echo "merged=true" >> "$GITHUB_ENV"
+
+      - name: Publish main
+        if: env.merged == 'true'
+        run: gh workflow run pages.yml --repo "$REPO" --ref main

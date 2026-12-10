@@ -17,8 +17,8 @@ NR/6G **CSI compression(feedback)·prediction·acquisition** 관련 arXiv 신규
 |---|---|---|
 | **Claude** (claude.ai 예약 작업 / Claude Code) | 연구원 | 논문 찾기, **관련성 판단**(3GPP 안건 대응), 읽기, 그래프 수치 읽기, 채점, 요약, 코멘트 → 커밋하고 PR 제출 |
 | **GitHub 저장소** | 업무 매뉴얼 + 도구함 + 보관함 | Claude가 따를 지침과 도구, 지금까지의 결과물을 보관 |
-| **GitHub Actions / Pages** | 검사·게시 기계 | PR 자동 검사, main 병합 시 사이트 자동 배포 (Claude를 부르지 않음) |
-| **사람(팀)** | 팀장 | PR을 보고 **병합** = 승인 |
+| **GitHub Actions / Pages** | 검사·게시 기계 | PR 자동 검사, 주간 논문 PR 자동 병합, main 병합 시 사이트 자동 배포 (Claude를 부르지 않음) |
+| **사람(팀)** | 팀장 | 그 밖의 PR(스크립트·사이트·Tdoc 변경)을 보고 **병합** = 승인. 자동 병합된 논문은 사이트에서 확인하고 필요하면 빼 달라고 요청 |
 
 ### Claude가 하는 일
 
@@ -41,6 +41,7 @@ NR/6G **CSI compression(feedback)·prediction·acquisition** 관련 arXiv 신규
 | `papers/`, `tdocs/` | 논문 요약, Tdoc 요약 | 결과물 보관함 |
 | `docs/`, `mkdocs.yml` | 사이트 틀(메뉴·디자인) | 게시판 양식 |
 | `.github/workflows/pages.yml` | Actions의 검사·배포 지시 | 게시 기계 설정 |
+| `.github/workflows/automerge.yml` | 주간 논문 PR 자동 병합 조건 | 자동 결재 규칙 |
 
 이렇게 하면 다음이 가능합니다.
 - **같은 방식 유지**: 매주 같은 절차와 기준으로 일합니다.
@@ -50,13 +51,23 @@ NR/6G **CSI compression(feedback)·prediction·acquisition** 관련 arXiv 신규
 ### GitHub가 하는 일 (Claude 없이 자동)
 
 1. **보관**: 모든 변경 이력(누가, 언제, 무엇을)
-2. **검토 창구(PR)**: Claude의 결과물이 바로 사이트에 오르지 않고 사람이 병합해야 반영됩니다.
+2. **검토 창구(PR)**: Claude의 결과물은 PR로 들어옵니다. 주간 논문 PR은 검사를 통과하면 자동 병합되고(아래 참고), 나머지 PR은 사람이 병합해야 반영됩니다.
 3. **자동 검사(Actions)**: PR마다 `validate_papers.py`와 `mkdocs build --strict`를 실행합니다.
 4. **자동 배포(Pages)**: main에 병합되면 사이트를 다시 만들어 게시합니다. 페이지 하단의 "마지막 업데이트" 시각이 이때 찍힙니다.
 
 Actions는 정해진 스크립트만 실행하고 Claude를 호출하지 않으므로 Claude 사용량과 무관합니다.
 
-### 사람이 꼭 해야 하는 일: PR 병합
+### 주간 논문 PR 자동 병합
+
+`.github/workflows/automerge.yml`이 아래 조건을 **모두** 만족하는 PR을 자동 병합하고 사이트를 다시 배포합니다.
+
+- `claude/*` 또는 `papers/*` 브랜치에서 main으로 연 PR (이 저장소 안의 브랜치)
+- 바뀐 파일이 전부 `papers/<arXiv ID>.md` 또는 `config/ran1_agenda/` 아래 파일
+- 자동 검사(`validate_papers.py`, `mkdocs build --strict`)가 PR의 최신 커밋에서 통과
+
+조건에 맞지 않으면(스크립트·사이트·SKILL.md·Tdoc 변경, 검사 실패, 충돌) 병합하지 않고 사람의 병합을 기다립니다. 자동 병합된 논문을 빼고 싶으면 Claude에게 "이 논문 빼 줘"라고 요청하면 새 PR로 처리합니다.
+
+### 사람이 해야 하는 일: 그 밖의 PR 병합
 
 "병합"은 PR 페이지 아래쪽의 **Merge pull request → Confirm merge** 두 버튼을 차례로 누르는 것입니다. 두 번째 버튼까지 눌러야 완료되고, PR 상태가 보라색 **Merged**로 바뀝니다.
 이 저장소는 별도 승인 리뷰(Approve)를 요구하지 않으므로 병합이 곧 승인입니다.
@@ -75,7 +86,8 @@ Actions는 정해진 스크립트만 실행하고 Claude를 호출하지 않으�
    ▼
 [GitHub] PR 자동 검사 (Actions)
    ▼
-[사람] PR 확인 → Merge pull request → Confirm merge
+[GitHub] 검사 통과 + 논문 파일만 바뀜 → 자동 병합 (automerge.yml)
+   │  (조건 밖이면 [사람] PR 확인 → Merge pull request → Confirm merge)
    ▼
 [GitHub] main 반영 → 사이트 자동 재배포 (Pages)
 ```
@@ -105,6 +117,7 @@ docs/               사이트 고정 페이지(홈, 사용 안내)와 CSS/JS
 includes/abbreviations.md  사이트 전체에 붙는 용어 툴팁(SGCS, NMSE, eType II …)
 mkdocs.yml          MkDocs Material 설정
 .github/workflows/pages.yml  PR: 검증+빌드 / main: 검증+빌드+Pages 배포
+.github/workflows/automerge.yml  검사를 통과한 주간 논문 PR 자동 병합 후 main 배포 실행
 ```
 
 ## 처음 설정 (한 번)
